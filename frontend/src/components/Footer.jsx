@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck, Code2 } from "lucide-react";
+import logoImg from "@/assets/logo.png";
 
 const Footer = ({ setActivePage }) => {
   const handleNav = (id) => {
@@ -29,11 +30,16 @@ const Footer = ({ setActivePage }) => {
           onClick={() => handleNav("swap")}
           className="flex items-center gap-2 cursor-pointer text-left"
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FF5500] text-white text-[11px] font-bold">
-            T
-          </div>
-          <span className="font-bold text-[var(--text-main)] font-sans">
-            Token<span className="text-[#FF5500]">Shop</span>
+          <img
+            src={logoImg}
+            alt="FomoShop Logo"
+            className="h-6 w-6 object-contain drop-shadow-[0_2px_6px_rgba(255,94,20,0.25)]"
+          />
+          <span className="font-extrabold text-[var(--text-main)] font-sans">
+            Fomo
+            <span className="bg-gradient-to-r from-[#FF9E2C] via-[#FF5E14] to-[#E03E00] bg-clip-text text-transparent">
+              Shop
+            </span>
           </span>
           <span className="text-[var(--text-muted)] ml-2 flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Verified On-Chain

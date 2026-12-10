@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Wallet, Copy, Check, LogOut, Sun, Moon, ArrowLeftRight, BookOpen, Layers, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import logoImg from "@/assets/logo.png";
 
 const Navbar = ({
   connection,
@@ -11,6 +12,37 @@ const Navbar = ({
   setActivePage,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [activeSection, setActiveSection] = useState("swap");
+  const manualScrollLockRef = useRef(0);
+
+  useEffect(() => {
+    if (activePage !== "swap") return;
+
+    const handleScroll = () => {
+      if (Date.now() < manualScrollLockRef.current) return;
+
+      const specsEl = document.getElementById("specs");
+      const activityEl = document.getElementById("activity");
+      const triggerOffset = 220;
+
+      const atBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 80;
+
+      if (atBottom || (activityEl && activityEl.getBoundingClientRect().top <= triggerOffset)) {
+        setActiveSection("activity");
+      } else if (specsEl && specsEl.getBoundingClientRect().top <= triggerOffset) {
+        setActiveSection("specs");
+      } else {
+        setActiveSection("swap");
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [activePage]);
+
+  const currentTab = activePage === "docs" ? "docs" : activeSection;
 
   const handleCopy = () => {
     if (address) {
@@ -29,6 +61,8 @@ const Navbar = ({
       setActivePage("docs");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
+      manualScrollLockRef.current = Date.now() + 750;
+      setActiveSection(id);
       setActivePage("swap");
       if (id === "specs") {
         setTimeout(() => {
@@ -57,14 +91,19 @@ const Navbar = ({
         {/* Brand Logo - Click returns to Swap */}
         <button
           onClick={() => handleNavClick("swap")}
-          className="flex items-center gap-3 cursor-pointer text-left focus:outline-none"
+          className="group flex items-center gap-3 cursor-pointer text-left focus:outline-none"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF5500] text-white shadow-[0_2px_12px_rgba(255,85,0,0.35)]">
-            <span className="font-mono text-base font-black">T</span>
-          </div>
+          <img
+            src={logoImg}
+            alt="FomoShop Logo"
+            className="h-9 w-9 object-contain drop-shadow-[0_2px_8px_rgba(255,94,20,0.28)] transition-transform duration-200 group-hover:scale-105"
+          />
           <div>
-            <span className="text-lg font-bold tracking-tight text-[var(--text-main)]">
-              Token<span className="text-[#FF5500]">Shop</span>
+            <span className="text-lg font-extrabold tracking-tight text-[var(--text-main)]">
+              Fomo
+              <span className="bg-gradient-to-r from-[#FF9E2C] via-[#FF5E14] to-[#E03E00] bg-clip-text text-transparent">
+                Shop
+              </span>
             </span>
           </div>
         </button>
@@ -75,9 +114,9 @@ const Navbar = ({
             <button
               key={item.id}
               onClick={() => handleNavClick(item.id)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${(activePage === item.id) || (activePage === "swap" && item.id === "swap")
-                  ? "bg-[var(--bg-card)] text-[#FF5500] shadow-xs font-bold"
-                  : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${currentTab === item.id
+                ? "bg-[var(--bg-card)] text-[#FF5500] shadow-xs font-bold"
+                : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 }`}
             >
               {item.icon}
@@ -157,9 +196,9 @@ const Navbar = ({
           <button
             key={item.id}
             onClick={() => handleNavClick(item.id)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono ${activePage === item.id || (activePage === "swap" && item.id === "swap")
-                ? "bg-[#FF5500]/15 text-[#FF5500] font-bold"
-                : "text-[var(--text-muted)]"
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono ${currentTab === item.id
+              ? "bg-[#FF5500]/15 text-[#FF5500] font-bold"
+              : "text-[var(--text-muted)]"
               }`}
           >
             {item.icon}

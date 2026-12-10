@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ethers } from "ethers";
 import SwapCard from "./SwapCard";
 
@@ -6,7 +6,7 @@ import shopArtifact from "../assets/Shop.json";
 import tokenArtifact from "../assets/Token.json";
 
 const Interaction = ({ state, connection, onTxSuccess }) => {
-  const { provider, signer, address } = state;
+  const { provider, address } = state;
 
   const [userBalanceETH, setUserBalanceETH] = useState(null);
   const [userBalanceFBCK, setUserBalanceFBCK] = useState(null);
@@ -24,29 +24,17 @@ const Interaction = ({ state, connection, onTxSuccess }) => {
     import.meta.env.VITE_TOKEN_CONTRACT_ADDRESS ||
     "0x5abcca16a58254245bc3afc4317fbdb1d0523e91";
 
-  const shopReadContract =
-    provider && shopAddress
-      ? new ethers.Contract(shopAddress, contractABI, provider)
-      : null;
+  const shopReadContract = useMemo(
+    () => (provider && shopAddress ? new ethers.Contract(shopAddress, contractABI, provider) : null),
+    [provider, shopAddress, contractABI]
+  );
 
-  const tokenReadContract =
-    provider && tokenAddress
-      ? new ethers.Contract(tokenAddress, tokenABI, provider)
-      : null;
+  const tokenReadContract = useMemo(
+    () => (provider && tokenAddress ? new ethers.Contract(tokenAddress, tokenABI, provider) : null),
+    [provider, tokenAddress, tokenABI]
+  );
 
-  const shopWriteContract =
-    signer && shopAddress
-      ? new ethers.Contract(shopAddress, contractABI, signer)
-      : null;
-
-  useEffect(() => {
-    if (!provider || !address) {
-      setUserBalanceETH(null);
-      setUserBalanceFBCK(null);
-    }
-  }, [provider, address]);
-
-  const refreshBalances = async () => {
+  const refreshBalances = useCallback(async () => {
     if (!provider || !address) {
       return;
     }
@@ -67,14 +55,36 @@ const Interaction = ({ state, connection, onTxSuccess }) => {
     } catch (error) {
       console.warn("Could not refresh balances from contract:", error);
     }
-  };
+  }, [provider, address, tokenReadContract, shopReadContract]);
 
   useEffect(() => {
     if (!provider || !address) {
       return;
     }
-    refreshBalances();
-  }, [provider, address]);
+    let active = true;
+    const load = async () => {
+      try {
+        const ethBalance = await provider.getBalance(address);
+        if (active) setUserBalanceETH(ethers.formatEther(ethBalance));
+
+        if (tokenReadContract && shopReadContract) {
+          try {
+            const fbckBalance = await tokenReadContract.balanceOf(address);
+            const decimals = await shopReadContract.TOKEN_DECIMAL();
+            if (active) setUserBalanceFBCK(ethers.formatUnits(fbckBalance, decimals));
+          } catch (tokErr) {
+            console.warn("Could not query token balance directly:", tokErr);
+          }
+        }
+      } catch (error) {
+        console.warn("Could not refresh balances from contract:", error);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [provider, address, tokenReadContract, shopReadContract]);
 
   useEffect(() => {
     // If wallet provider is not connected yet, pre-load prices via public Sepolia RPC
@@ -94,7 +104,7 @@ const Interaction = ({ state, connection, onTxSuccess }) => {
       };
       loadFallbackPrices();
     }
-  }, [provider, shopAddress]);
+  }, [provider, shopAddress, contractABI]);
 
   useEffect(() => {
     if (!provider || !shopReadContract) {
@@ -228,10 +238,13 @@ const Interaction = ({ state, connection, onTxSuccess }) => {
     return { tx, receipt, hash: tx.hash };
   };
 
+  const effectiveEthBalance = provider && address ? userBalanceETH : null;
+  const effectiveFbckBalance = provider && address ? userBalanceFBCK : null;
+
   return (
     <SwapCard
-      balance={userBalanceETH}
-      fbckBal={userBalanceFBCK}
+      balance={effectiveEthBalance}
+      fbckBal={effectiveFbckBalance}
       ethPrice={ethPrice}
       fbckPrice={fbckPrice}
       getTokenAmount={getTokenAmount}

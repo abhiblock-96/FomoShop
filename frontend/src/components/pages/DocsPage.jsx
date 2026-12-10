@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Copy, Check, ExternalLink, Code2, ShieldCheck, Terminal, BookOpen } from "lucide-react";
-import { ChainlinkSvg, EthSvg, FbckSvg } from "@/components/ui/Icons";
+import { Copy, Check, Code2, ShieldCheck, Terminal, BookOpen } from "lucide-react";
 
 export const DocsPage = () => {
   const [copiedKey, setCopiedKey] = useState(null);

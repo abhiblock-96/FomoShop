@@ -1,13 +1,53 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Clock, CheckCircle2, Wallet, RefreshCw, ExternalLink, Sparkles } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import { ethers } from "ethers";
 
 import shopArtifact from "../assets/Shop.json";
 import tokenArtifact from "../assets/Token.json";
+
+const parsePurchaseEvent = async (ev, rawAmount, provider) => {
+  const formattedFbck = ethers.formatUnits(rawAmount, 18);
+  let ethSpent = "0.00";
+  let formattedTime = "Confirmed";
+  let blockTimestamp = 0;
+
+  try {
+    const tx = await provider.getTransaction(ev.transactionHash);
+    if (tx && tx.value) {
+      ethSpent = ethers.formatEther(tx.value);
+    }
+  } catch (txErr) {
+    console.warn("Could not query tx value:", txErr);
+  }
+
+  try {
+    const block = await provider.getBlock(ev.blockNumber);
+    if (block && block.timestamp) {
+      blockTimestamp = block.timestamp;
+      const date = new Date(block.timestamp * 1000);
+      formattedTime = `${date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${date.toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    }
+  } catch (blErr) {
+    console.warn("Could not query block time:", blErr);
+  }
+
+  return {
+    hash: `${ev.transactionHash.slice(0, 6)}...${ev.transactionHash.slice(-4)}`,
+    fullHash: ev.transactionHash,
+    amountEth: Number(ethSpent) > 0 ? Number(ethSpent).toFixed(4) : "0.00",
+    amountFbck: Number(formattedFbck).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
+    time: formattedTime,
+    timestamp: blockTimestamp,
+    status: "Confirmed",
+  };
+};
 
 const LiveTransactionsSection = ({
   address,
@@ -15,8 +55,8 @@ const LiveTransactionsSection = ({
   connection,
   recentTxs = [],
 }) => {
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [fetchedKey, setFetchedKey] = useState(null);
   const [contractTxs, setContractTxs] = useState([]);
 
   const shopAddress =
@@ -26,204 +66,133 @@ const LiveTransactionsSection = ({
     import.meta.env.VITE_TOKEN_CONTRACT_ADDRESS ||
     "0x5abcca16a58254245bc3afc4317fbdb1d0523e91";
 
-  const [localSavedTxs, setLocalSavedTxs] = useState([]);
-
-  useEffect(() => {
-    if (address) {
-      try {
-        const stored = localStorage.getItem(`recentTxs_${address.toLowerCase()}`);
-        if (stored) {
-          setLocalSavedTxs(JSON.parse(stored));
-        }
-      } catch (e) {
-        console.warn("Could not read local transactions:", e);
-      }
-    } else {
-      setLocalSavedTxs([]);
+  const localSavedTxs = useMemo(() => {
+    if (!address) return [];
+    try {
+      const stored = localStorage.getItem(`recentTxs_${address.toLowerCase()}`);
+      return stored ? JSON.parse(stored) : [];
+    } catch (e) {
+      console.warn("Could not read local transactions:", e);
+      return [];
     }
   }, [address]);
 
-  const fetchPurchases = useCallback(async () => {
-    if (!provider || !address) {
-      setContractTxs([]);
-      setLoading(false);
+  const queryKey = address && provider ? `${address.toLowerCase()}-${refreshNonce}` : null;
+  const loading = Boolean(queryKey) && fetchedKey !== queryKey && refreshNonce === 0;
+  const refreshing = Boolean(queryKey) && fetchedKey !== queryKey && refreshNonce > 0;
+
+  useEffect(() => {
+    if (!provider || !address || !queryKey) {
       return;
     }
 
-    setLoading(true);
-    try {
-      const list = [];
-      const currentBlock = await provider.getBlockNumber();
+    let active = true;
 
-      const queryEventsSafely = async (contract, filter) => {
-        try {
-          return await contract.queryFilter(filter, Math.max(11686000, currentBlock - 45000), "latest");
-        } catch (err) {
-          console.warn("Wide range filter failed, falling back to 9999 blocks:", err);
+    const loadPurchases = async () => {
+      try {
+        const list = [];
+        const currentBlock = await provider.getBlockNumber();
+
+        const queryEventsSafely = async (contract, filter) => {
           try {
-            return await contract.queryFilter(filter, Math.max(0, currentBlock - 9999), "latest");
-          } catch (innerErr) {
-            console.warn("Recent range query failed:", innerErr);
-            return [];
+            return await contract.queryFilter(filter, Math.max(11686000, currentBlock - 45000), "latest");
+          } catch (err) {
+            console.warn("Wide range filter failed, falling back to 9999 blocks:", err);
+            try {
+              return await contract.queryFilter(filter, Math.max(0, currentBlock - 9999), "latest");
+            } catch (innerErr) {
+              console.warn("Recent range query failed:", innerErr);
+              return [];
+            }
+          }
+        };
+
+        // 1. Query TokenShop events (MintSucceed or BuySuccessfull)
+        if (shopAddress) {
+          try {
+            const shopContract = new ethers.Contract(shopAddress, shopArtifact.abi, provider);
+            let events = [];
+
+            if (shopContract.filters.MintSucceed) {
+              try {
+                events = await queryEventsSafely(shopContract, shopContract.filters.MintSucceed(address));
+              } catch (err) {
+                console.warn("MintSucceed filter query notice:", err);
+              }
+            }
+
+            if (events.length === 0 && shopContract.filters.BuySuccessfull) {
+              try {
+                events = await queryEventsSafely(shopContract, shopContract.filters.BuySuccessfull(address));
+              } catch (err) {
+                console.warn("BuySuccessfull filter query notice:", err);
+              }
+            }
+
+            for (const ev of events) {
+              try {
+                list.push(await parsePurchaseEvent(ev, ev.args[1] || ev.args.amount, provider));
+              } catch (err) {
+                console.warn("Event parsing notice:", err);
+              }
+            }
+          } catch (err) {
+            console.warn("Shop event query notice:", err);
           }
         }
-      };
 
-      // 1. Query TokenShop events (MintSucceed or BuySuccessfull)
-      if (shopAddress) {
-        try {
-          const shopContract = new ethers.Contract(shopAddress, shopArtifact.abi, provider);
-          let events = [];
+        // 2. Query ERC20 Token contract for Transfer(0x0, address)
+        if (list.length === 0 && tokenAddress) {
+          try {
+            const tokenContract = new ethers.Contract(tokenAddress, tokenArtifact.abi, provider);
+            const filter = tokenContract.filters.Transfer(
+              "0x0000000000000000000000000000000000000000",
+              address
+            );
+            const tokenEvents = await queryEventsSafely(tokenContract, filter);
 
-          if (shopContract.filters.MintSucceed) {
-            try {
-              const filter = shopContract.filters.MintSucceed(address);
-              events = await queryEventsSafely(shopContract, filter);
-            } catch (err) {
-              console.warn("MintSucceed filter query notice:", err);
-            }
-          }
-
-          if (events.length === 0 && shopContract.filters.BuySuccessfull) {
-            try {
-              const filter = shopContract.filters.BuySuccessfull(address);
-              events = await queryEventsSafely(shopContract, filter);
-            } catch (err) {
-              console.warn("BuySuccessfull filter query notice:", err);
-            }
-          }
-
-          for (const ev of events) {
-            try {
-              const rawAmount = ev.args[1] || ev.args.amount;
-              const formattedFbck = ethers.formatUnits(rawAmount, 18);
-              let ethSpent = "0.00";
-              let formattedTime = "Confirmed";
-              let blockTimestamp = 0;
-
+            for (const ev of tokenEvents) {
               try {
-                const tx = await provider.getTransaction(ev.transactionHash);
-                if (tx && tx.value) {
-                  ethSpent = ethers.formatEther(tx.value);
-                }
-              } catch (txErr) {
-                console.warn("Could not query tx value:", txErr);
+                list.push(await parsePurchaseEvent(ev, ev.args[2] || ev.args.value, provider));
+              } catch (err) {
+                console.warn("Token event parsing notice:", err);
               }
-
-              try {
-                const block = await provider.getBlock(ev.blockNumber);
-                if (block && block.timestamp) {
-                  blockTimestamp = block.timestamp;
-                  const date = new Date(block.timestamp * 1000);
-                  formattedTime = `${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
-                }
-              } catch (blErr) {
-                console.warn("Could not query block time:", blErr);
-              }
-
-              list.push({
-                hash: `${ev.transactionHash.slice(0, 6)}...${ev.transactionHash.slice(-4)}`,
-                fullHash: ev.transactionHash,
-                amountEth: Number(ethSpent) > 0 ? Number(ethSpent).toFixed(4) : "0.00",
-                amountFbck: Number(formattedFbck).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                time: formattedTime,
-                timestamp: blockTimestamp,
-                status: "Confirmed",
-              });
-            } catch (err) {
-              console.warn("Event parsing notice:", err);
             }
+          } catch (err) {
+            console.warn("Token contract query notice:", err);
           }
-        } catch (err) {
-          console.warn("Shop event query notice:", err);
         }
-      }
 
-      // 2. Query ERC20 Token contract for Transfer(0x0, address)
-      if (list.length === 0 && tokenAddress) {
-        try {
-          const tokenContract = new ethers.Contract(tokenAddress, tokenArtifact.abi, provider);
-          const filter = tokenContract.filters.Transfer(
-            "0x0000000000000000000000000000000000000000",
-            address
-          );
-          const tokenEvents = await queryEventsSafely(tokenContract, filter);
-
-          for (const ev of tokenEvents) {
-            try {
-              const rawAmount = ev.args[2] || ev.args.value;
-              const formattedFbck = ethers.formatUnits(rawAmount, 18);
-              let ethSpent = "0.00";
-              let formattedTime = "Confirmed";
-              let blockTimestamp = 0;
-
-              try {
-                const tx = await provider.getTransaction(ev.transactionHash);
-                if (tx && tx.value) {
-                  ethSpent = ethers.formatEther(tx.value);
-                }
-              } catch (txErr) {
-                console.warn("Could not query tx value:", txErr);
-              }
-
-              try {
-                const block = await provider.getBlock(ev.blockNumber);
-                if (block && block.timestamp) {
-                  blockTimestamp = block.timestamp;
-                  const date = new Date(block.timestamp * 1000);
-                  formattedTime = `${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
-                }
-              } catch (blErr) {
-                console.warn("Could not query block time:", blErr);
-              }
-
-              list.push({
-                hash: `${ev.transactionHash.slice(0, 6)}...${ev.transactionHash.slice(-4)}`,
-                fullHash: ev.transactionHash,
-                amountEth: Number(ethSpent) > 0 ? Number(ethSpent).toFixed(4) : "0.00",
-                amountFbck: Number(formattedFbck).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                time: formattedTime,
-                timestamp: blockTimestamp,
-                status: "Confirmed",
-              });
-            } catch (err) {
-              console.warn("Token event parsing notice:", err);
-            }
-          }
-        } catch (err) {
-          console.warn("Token contract query notice:", err);
+        list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        if (active) {
+          setContractTxs(list);
+        }
+      } catch (err) {
+        console.error("Error fetching purchase activity from contract:", err);
+      } finally {
+        if (active) {
+          setFetchedKey(queryKey);
         }
       }
+    };
 
-      list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-      setContractTxs(list);
-    } catch (err) {
-      console.error("Error fetching purchase activity from contract:", err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [provider, address, shopAddress, tokenAddress]);
-
-  useEffect(() => {
-    if (address && provider) {
-      fetchPurchases();
-    } else {
-      setContractTxs([]);
-      setLoading(false);
-    }
-  }, [address, provider, fetchPurchases]);
+    loadPurchases();
+    return () => {
+      active = false;
+    };
+  }, [provider, address, shopAddress, tokenAddress, queryKey]);
 
   const handleManualRefresh = () => {
-    setRefreshing(true);
-    fetchPurchases();
+    setRefreshNonce((n) => n + 1);
   };
+
+  const activeContractTxs = address && provider ? contractTxs : [];
 
   // Merge recent in-session transactions + local storage cache + on-chain historical contract transactions
   const combinedTxs = [
     ...recentTxs,
     ...localSavedTxs,
-    ...contractTxs,
+    ...activeContractTxs,
   ]
     .map((tx) => ({
       ...tx,
@@ -252,7 +221,7 @@ const LiveTransactionsSection = ({
 
   return (
     <section id="activity" className="py-16 px-4 sm:px-6 max-w-4xl mx-auto">
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: 35 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: false, amount: 0.2 }}
@@ -403,7 +372,7 @@ const LiveTransactionsSection = ({
             )}
           </CardContent>
         </Card>
-      </motion.div>
+      </Motion.div>
     </section>
   );
 };

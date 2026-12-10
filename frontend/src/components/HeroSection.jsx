@@ -1,9 +1,9 @@
 import React from "react";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import { RetroGrid } from "@/components/magicui/retro-grid";
 import { NumberTicker } from "@/components/magicui/number-ticker";
-import { EthSvg, FbckSvg, ChainlinkSvg, ShieldNodeSvg, PulseRingSvg } from "@/components/ui/Icons";
-import { Zap, ShieldCheck, ArrowRight, Activity, Sparkles, CheckCircle2 } from "lucide-react";
+import { ChainlinkSvg, PulseRingSvg } from "@/components/ui/Icons";
+import { Zap, ShieldCheck, Activity, CheckCircle2 } from "lucide-react";
 
 const HeroSection = ({ children, ethPrice, fbckPrice }) => {
   const currentEthPrice = ethPrice ? Number(ethPrice) : 2500;
@@ -22,7 +22,7 @@ const HeroSection = ({ children, ethPrice, fbckPrice }) => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           
           {/* LEFT COLUMN: Value Proposition & Live Telemetry (7 cols) */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, x: -30 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.65, ease: "easeOut" }}
@@ -110,10 +110,10 @@ const HeroSection = ({ children, ethPrice, fbckPrice }) => {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </Motion.div>
 
           {/* RIGHT COLUMN: Interactive Swap Card Hub (5 cols) */}
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, x: 30, scale: 0.96 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
             transition={{ duration: 0.65, ease: "easeOut", delay: 0.15 }}
@@ -134,7 +134,7 @@ const HeroSection = ({ children, ethPrice, fbckPrice }) => {
                 1 ETH = {(currentEthPrice / currentFbckPrice).toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })} FBCK
               </span>
             </div>
-          </motion.div>
+          </Motion.div>
 
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Navbar from "@/components/Navbar";
 import Connection from "@/components/Connection";
 import Interaction from "@/components/Interaction";
@@ -17,23 +17,21 @@ const App = () => {
     address: null,
   });
 
-  const [recentTxs, setRecentTxs] = useState([]);
+  const [sessionTxsByAddr, setSessionTxsByAddr] = useState({});
 
-  // Load persisted recent transactions when address is set
-  useEffect(() => {
-    if (state.address) {
-      try {
-        const stored = localStorage.getItem(`recentTxs_${state.address.toLowerCase()}`);
-        if (stored) {
-          setRecentTxs(JSON.parse(stored));
-        }
-      } catch (err) {
-        console.warn("Could not retrieve stored transactions:", err);
-      }
-    } else {
-      setRecentTxs([]);
+  // Resolve persisted + in-session recent transactions for the connected wallet
+  const recentTxs = useMemo(() => {
+    if (!state.address) return [];
+    const key = state.address.toLowerCase();
+    if (sessionTxsByAddr[key]) return sessionTxsByAddr[key];
+    try {
+      const stored = localStorage.getItem(`recentTxs_${key}`);
+      return stored ? JSON.parse(stored) : [];
+    } catch (err) {
+      console.warn("Could not retrieve stored transactions:", err);
+      return [];
     }
-  }, [state.address]);
+  }, [state.address, sessionTxsByAddr]);
 
   // Listen for MetaMask account changes and network changes
   useEffect(() => {
@@ -42,7 +40,6 @@ const App = () => {
     const handleAccountsChanged = async (accounts) => {
       if (accounts.length === 0) {
         setState({ provider: null, signer: null, address: null });
-        setRecentTxs([]);
       } else {
         const { ethers } = await import("ethers");
         const activeProvider = new ethers.BrowserProvider(window.ethereum);
@@ -87,7 +84,6 @@ const App = () => {
         signer: null,
         address: null,
       });
-      setRecentTxs([]);
     } else {
       try {
         const result = await Connection();
@@ -106,22 +102,20 @@ const App = () => {
   };
 
   const handleTxSuccess = (newTx) => {
-    setRecentTxs((prev) => {
-      const updated = [
-        newTx,
-        ...prev.filter(
-          (t) => (t.fullHash || t.hash).toLowerCase() !== (newTx.fullHash || newTx.hash).toLowerCase()
-        ),
-      ];
-      if (state.address) {
-        try {
-          localStorage.setItem(`recentTxs_${state.address.toLowerCase()}`, JSON.stringify(updated));
-        } catch (storageErr) {
-          console.warn("Could not persist transaction:", storageErr);
-        }
-      }
-      return updated;
-    });
+    if (!state.address) return;
+    const key = state.address.toLowerCase();
+    const updated = [
+      newTx,
+      ...recentTxs.filter(
+        (t) => (t.fullHash || t.hash).toLowerCase() !== (newTx.fullHash || newTx.hash).toLowerCase()
+      ),
+    ];
+    try {
+      localStorage.setItem(`recentTxs_${key}`, JSON.stringify(updated));
+    } catch (storageErr) {
+      console.warn("Could not persist transaction:", storageErr);
+    }
+    setSessionTxsByAddr((prev) => ({ ...prev, [key]: updated }));
   };
 
   return (

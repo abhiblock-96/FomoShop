@@ -1,6 +1,5 @@
 import React from "react";
-import { motion } from "framer-motion";
-import { Zap, ShieldCheck, ArrowUpRight, Cpu } from "lucide-react";
+import { Zap, ShieldCheck, ArrowUpRight } from "lucide-react";
 import { FbckSvg, ChainlinkSvg } from "@/components/ui/Icons";
 
 const TokenomicsSection = () => {
@@ -63,47 +62,10 @@ const TokenomicsSection = () => {
     },
   ];
 
-  // Framer motion variants for the scroll-trigger pop out animation
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.16,
-        delayChildren: 0.1,
-      },
-    },
-  };
-
-  const cardVariants = {
-    hidden: {
-      opacity: 0,
-      y: 55,
-      scale: 0.88,
-    },
-    visible: {
-      opacity: 1,
-      y: 0,
-      scale: 1,
-      transition: {
-        type: "spring",
-        stiffness: 260,
-        damping: 18,
-        mass: 0.85,
-      },
-    },
-  };
-
   return (
     <section id="specs" className="relative py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-      {/* Section Header with smooth entrance */}
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: false, amount: 0.25 }}
-        transition={{ duration: 0.45 }}
-        className="text-center space-y-3 mb-12"
-      >
+      {/* Section Header */}
+      <div className="text-center space-y-3 mb-12">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--border-main)] bg-[var(--bg-card)]/90 backdrop-blur-md text-xs font-mono font-semibold text-[var(--text-muted)] shadow-xs">
           <span className="h-2 w-2 rounded-full bg-[#FF5500] animate-pulse" />
           <span>Protocol Architecture & Specifications</span>
@@ -114,26 +76,14 @@ const TokenomicsSection = () => {
         <p className="max-w-2xl mx-auto text-xs sm:text-sm text-[var(--text-muted)] font-mono leading-relaxed">
           Every swap is calculated on-chain through decentralized Chainlink feeds and verified ERC-20 minting.
         </p>
-      </motion.div>
+      </div>
 
-      {/* ALL FOUR CARDS POPPING OUT ONE AFTER ANOTHER ON SCROLL */}
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: false, amount: 0.2 }}
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
-      >
+      {/* Protocol Specification Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {specs.map((item) => (
-          <motion.div
+          <div
             key={item.id}
-            variants={cardVariants}
-            whileHover={{
-              y: -10,
-              scale: 1.025,
-              transition: { type: "spring", stiffness: 380, damping: 22 },
-            }}
-            className={`group relative flex flex-col justify-between rounded-3xl p-7 bg-[var(--bg-card)] border border-[var(--border-main)] ${item.borderHover} shadow-md hover:shadow-2xl transition-all duration-300 backdrop-blur-xl cursor-default overflow-hidden min-h-[340px]`}
+            className={`group relative flex flex-col justify-between rounded-3xl p-7 bg-[var(--bg-card)] border border-[var(--border-main)] ${item.borderHover} shadow-md transition-colors duration-300 backdrop-blur-xl cursor-default overflow-hidden min-h-[340px]`}
           >
             {/* Ambient Background Gradient Glow on Hover */}
             <div
@@ -146,7 +96,7 @@ const TokenomicsSection = () => {
             {/* Card Content Top */}
             <div className="relative z-10 space-y-4">
               <div className="flex items-center justify-between">
-                <div className="w-13 h-13 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-main)] flex items-center justify-center shadow-xs group-hover:scale-110 transition-transform duration-300">
+                <div className="w-13 h-13 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-main)] flex items-center justify-center shadow-xs">
                   {item.icon}
                 </div>
                 <div className="flex flex-col items-end gap-1 font-mono">
@@ -189,9 +139,9 @@ const TokenomicsSection = () => {
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
-      </motion.div>
+      </div>
     </section>
   );
 };

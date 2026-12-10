@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { ArrowDown, RefreshCw, Settings2, Wallet, Check } from "lucide-react";
+import { ArrowDown, RefreshCw, Wallet } from "lucide-react";
 import confetti from "canvas-confetti";
 
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { EthSvg, FbckSvg } from "@/components/ui/Icons";
 
