@@ -1,337 +1,236 @@
-# TokenShop
+# FomoShop
 
-A decentralized ERC-20 token shop that allows users to purchase **FomoBlock (FBCK)** tokens using ETH. The token amount is dynamically calculated using the current **ETH/USD price from Chainlink**.
+**A Decentralized ERC-20 Token Marketplace**
 
-Built with **Solidity, Foundry, OpenZeppelin, and Chainlink Price Feeds**, this project demonstrates practical smart-contract engineering, including ERC-20 implementation, role-based access control, oracle integration, ETH handling, automated testing, and deployment workflows.
+FomoShop is a decentralized token purchasing application that allows users to purchase **FomoBlock (FBCK)** tokens using ETH. The application integrates Chainlink ETH/USD Price Feeds to calculate token purchases dynamically based on the current ETH price.
 
-[![Solidity](https://img.shields.io/badge/Solidity-0.8.4-363636?style=flat-square\&logo=solidity)](https://soliditylang.org/)
-[![Foundry](https://img.shields.io/badge/Framework-Foundry-FFDB1C?style=flat-square)](https://book.getfoundry.sh/)
-[![Chainlink](https://img.shields.io/badge/Oracle-Chainlink-375BD2?style=flat-square\&logo=chainlink)](https://chain.link/)
-[![OpenZeppelin](https://img.shields.io/badge/Security-OpenZeppelin-4E5EE4?style=flat-square)](https://www.openzeppelin.com/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+Built with Solidity, Foundry, OpenZeppelin, Chainlink, React, and ethers.js, FomoShop demonstrates smart contract development, oracle integration, role-based access control, automated testing, and frontend-to-blockchain interaction.
 
----
+<p align="center">
+  <a href="https://fomo-shop-zeta.vercel.app/">
+    <strong>Explore FomoShop Live</strong>
+  </a>
+</p>
 
-## Live Demo
-
-**[Try FomoShop Live](https://fomo-shop-zeta.vercel.app/)**
-
-The frontend allows users to interact with the TokenShop smart contract through their wallet.
+<p align="center">
+  <img src="https://img.shields.io/badge/Solidity-0.8.4-363636?style=flat-square&logo=solidity" />
+  <img src="https://img.shields.io/badge/Foundry-Framework-FDB515?style=flat-square" />
+  <img src="https://img.shields.io/badge/Chainlink-Price%20Feeds-375BD2?style=flat-square&logo=chainlink" />
+  <img src="https://img.shields.io/badge/OpenZeppelin-Contracts-4E5EE4?style=flat-square&logo=openzeppelin" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react" />
+  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" />
+</p>
 
 ---
 
 ## Overview
 
-TokenShop implements an on-chain token purchasing mechanism where:
+FomoShop consists of two primary smart contracts:
 
-1. A user sends ETH to the `TokenShop` contract.
-2. `TokenShop` retrieves the ETH/USD price from a Chainlink price feed.
-3. The ETH value is converted into USD.
-4. The corresponding FBCK token amount is calculated.
-5. FBCK tokens are minted directly to the buyer.
-6. The contract owner can withdraw the ETH accumulated by the shop.
+- **MyToken:** An ERC-20 token contract responsible for FBCK token creation and role-based minting.
+- **TokenShop:** A token marketplace that accepts ETH, retrieves ETH/USD pricing from Chainlink, calculates the corresponding FBCK amount, and mints tokens to buyers.
 
-The architecture separates the **ERC-20 token** from the **token sale mechanism**, while role-based access control restricts who can mint tokens.
+The frontend provides a wallet-based interface through which users can connect their wallets, check balances, calculate token amounts, and purchase tokens.
 
----
+## Features
+
+- ETH-based ERC-20 token purchases.
+- Dynamic ETH/USD conversion using Chainlink Price Feeds.
+- Customizable USD-denominated token price.
+- Role-based token minting using OpenZeppelin AccessControl.
+- Owner-restricted ETH withdrawals.
+- Custom Solidity errors.
+- Foundry unit, fuzz, and fork testing.
+- Network-specific deployment configuration.
+- React-based frontend.
+- Wallet integration using ethers.js.
+- GitHub Actions CI workflow.
 
 ## Architecture
 
 ```text
-                         ┌─────────────────────┐
-                         │        User         │
-                         │                     │
-                         │      Sends ETH      │
-                         └──────────┬──────────┘
-                                    │
-                                    ▼
-                         ┌─────────────────────┐
-                         │     TokenShop       │
-                         │                     │
-                         │  Receive ETH        │
-                         │  Read ETH/USD       │
-                         │  Calculate USD      │
-                         │  Calculate FBCK     │
-                         └──────────┬──────────┘
-                                    │
-                         ┌──────────┴──────────┐
-                         │                     │
-                         ▼                     ▼
-                ┌──────────────────┐   ┌──────────────────┐
-                │ Chainlink Price  │   │     MyToken      │
-                │      Feed        │   │   ERC-20 FBCK    │
-                └──────────────────┘   └────────┬─────────┘
-                                                │
-                                                ▼
-                                         ┌──────────────┐
-                                         │     User     │
-                                         │  FBCK Tokens │
-                                         └──────────────┘
+                  ┌──────────────────┐
+                  │       User       │
+                  │                  │
+                  │   MetaMask       │
+                  └────────┬─────────┘
+                           │
+                           ▼
+                  ┌──────────────────┐
+                  │  React Frontend  │
+                  │                  │
+                  │  ethers.js       │
+                  └────────┬─────────┘
+                           │
+                           ▼
+                  ┌──────────────────┐
+                  │    TokenShop     │
+                  │                  │
+                  │  ETH Purchase    │
+                  │  Price Conversion│
+                  │  Token Minting   │
+                  └───────┬──────────┘
+                          │
+                ┌─────────┴─────────┐
+                │                   │
+                ▼                   ▼
+       ┌────────────────┐  ┌────────────────┐
+       │ Chainlink Feed │  │    MyToken     │
+       │                │  │                │
+       │    ETH/USD     │  │  ERC-20 FBCK   │
+       └────────────────┘  └────────────────┘
 ```
 
----
+## Smart Contract Workflow
 
-## Smart Contract Flow
+### 1. Token Purchase
 
-### Token Purchase
+1. User connects their wallet.
+2. User enters the ETH amount to spend.
+3. Frontend calls `amountToBuy()` to calculate the expected FBCK amount.
+4. User initiates the purchase through MetaMask.
+5. `TokenShop` receives ETH through `buyTokens()`.
+6. Contract retrieves the ETH/USD price from Chainlink.
+7. Contract calculates the corresponding FBCK amount.
+8. `TokenShop` calls `MyToken.mint()` to mint tokens to the buyer.
+9. The purchase event is emitted.
 
-```text
-User
- │
- │ Send ETH
- ▼
-TokenShop
- │
- ├── Validate ETH amount
- │
- ├── Read Chainlink ETH/USD price
- │
- ├── Convert ETH → USD
- │
- ├── Calculate FBCK amount
- │
- └── Mint FBCK
-        │
-        ▼
-      User
-```
+### 2. ETH Withdrawal
 
-### ETH Withdrawal
+The accumulated ETH can be withdrawn by the contract owner.
 
 ```text
 TokenShop
     │
-    │ Owner calls withdraw()
     ▼
-Check contract balance
+Owner calls withdraw()
+    │
+    ▼
+Check available ETH
     │
     ▼
 Transfer ETH to owner
     │
-    ├── Success → Complete
-    │
-    └── Failure → Revert
+    ▼
+Emit Withdraw event
 ```
 
----
+## Core Smart Contracts
 
-## Core Contracts
+### MyToken.sol
 
-### `MyToken`
+Implements the FomoBlock ERC-20 token using OpenZeppelin.
 
-`MyToken` is the ERC-20 token used by the TokenShop.
+| Property | Value |
+|---|---|
+| Token Name | FomoBlock |
+| Symbol | FBCK |
+| Standard | ERC-20 |
+| Decimals | 18 |
+| Access Control | OpenZeppelin AccessControl |
+| Minting | MINTER_ROLE |
+| Burning | Supported |
 
-| Property       | Value                        |
-| -------------- | ---------------------------- |
-| Name           | FomoBlock                    |
-| Symbol         | FBCK                         |
-| Standard       | ERC-20                       |
-| Decimals       | 18                           |
-| Access Control | OpenZeppelin `AccessControl` |
-| Minting        | Restricted to `MINTER_ROLE`  |
+**Access Control**
 
-The deployer receives `DEFAULT_ADMIN_ROLE`, which is responsible for managing roles.
+- `DEFAULT_ADMIN_ROLE`: Manages token permissions.
+- `MINTER_ROLE`: Authorizes accounts to mint FBCK tokens.
 
-Only accounts with `MINTER_ROLE` can mint FBCK tokens.
+The deployer receives `DEFAULT_ADMIN_ROLE` and can grant or revoke minting permissions.
 
----
+### TokenShop.sol
 
-### `TokenShop`
+Responsible for the token purchasing mechanism.
 
-`TokenShop` is the core token sale contract.
-
-Responsibilities:
-
-* Accept ETH from users.
-* Retrieve the ETH/USD price from Chainlink.
-* Convert ETH value into USD.
-* Calculate the corresponding FBCK amount.
-* Mint FBCK tokens to buyers.
-* Allow the owner to withdraw collected ETH.
+| Function | Description |
+|---|---|
+| `buyTokens()` | Purchases FBCK tokens using ETH. |
+| `amountToBuy()` | Calculates the FBCK amount for a given ETH amount. |
+| `getChainlinkETHPrice()` | Retrieves the latest ETH/USD price. |
+| `withdraw()` | Allows the owner to withdraw accumulated ETH. |
 
 The contract uses OpenZeppelin's `Ownable` for administrative access control.
 
----
+## Token Pricing Mechanism
 
-## Token Pricing Model
+FBCK has a USD-denominated price, while users pay using ETH.
 
-The FBCK token price is denominated in USD while users pay with ETH.
+The contract uses Chainlink's ETH/USD price feed to determine how much ETH is worth in USD.
 
-The conversion flow is:
+The calculation follows this process:
 
 ```text
-ETH sent
-   │
-   ▼
+ETH Amount (wei)
+       │
+       ▼
 Chainlink ETH/USD Price
-   │
-   ▼
-ETH value in USD
-   │
-   ▼
-FBCK USD Price
-   │
-   ▼
-FBCK amount
-   │
-   ▼
-Mint tokens
+       │
+       ▼
+Convert ETH into USD
+       │
+       ▼
+Divide by FBCK Token Price
+       │
+       ▼
+Calculate FBCK Amount
+       │
+       ▼
+Mint FBCK to Buyer
 ```
 
-Chainlink price feeds have their own decimal precision, so the price is normalized before being used in the token calculation.
+The implementation normalizes the Chainlink price from 8 decimals to 18 decimals before performing the token calculation.
 
-This allows the shop to maintain a USD-denominated token price while accepting ETH payments.
+The deployment script currently configures the FBCK token price to **$3 per token**.
 
----
+## Chainlink Integration
 
-## Access Control
+FomoShop uses Chainlink's `AggregatorV3Interface` to retrieve ETH/USD price information.
 
-Token minting is restricted through OpenZeppelin's `AccessControl`.
+The `HelperConfig` contract selects the price feed according to the active network:
 
-```text
-DEFAULT_ADMIN_ROLE
-        │
-        │ manages roles
-        ▼
-   MINTER_ROLE
-        │
-        │ authorizes
-        ▼
-   MyToken.mint()
-        │
-        ▼
-    FBCK Tokens
-```
+| Network | Price Feed Configuration |
+|---|---|
+| Ethereum Sepolia | Chainlink ETH/USD |
+| Ethereum Mainnet | Chainlink ETH/USD |
+| Local Anvil | MockV3Aggregator |
 
-The `TokenShop` contract must be granted `MINTER_ROLE` before it can mint FBCK tokens for buyers.
+For local development, a mock price feed is deployed with an initial ETH/USD price of $2,445 and 8 decimals.
 
-This prevents arbitrary accounts from directly minting tokens.
+## Technology Stack
 
----
-
-## Security Considerations
-
-The project demonstrates several important smart-contract security practices:
-
-* **Role-based access control** for token minting.
-* **Owner-only withdrawal** of collected ETH.
-* **Custom errors** for gas-efficient revert handling.
-* **Chainlink price-feed integration** instead of accepting a user-supplied exchange rate.
-* **Zero-value validation** for token purchases.
-* **Checked ETH transfers** with success verification.
-* **Separation of token and sale-contract responsibilities**.
-
-### Current Security Limitations
-
-This is an educational and portfolio implementation and **has not been independently audited**.
-
-Before production deployment, additional security controls should be considered:
-
-* Chainlink stale-price validation.
-* Chainlink round-completeness validation.
-* Oracle heartbeat/deviation checks.
-* Maximum purchase limits.
-* Token issuance limits.
-* Emergency pause functionality.
-* Expanded fuzz and invariant testing.
-* Independent smart-contract security audit.
-
----
-
-## Testing
-
-The project uses **Foundry** for Solidity-native testing.
-
-The current test suite covers areas including:
-
-* Contract ownership.
-* Role configuration.
-* Token-shop behavior.
-* Token interactions.
-* Access-control behavior.
-
-### Run Tests
-
-```bash
-forge test
-```
-
-### Verbose Test Output
-
-```bash
-forge test -vvv
-```
-
-### Format Contracts
-
-```bash
-forge fmt
-```
-
-### Generate Gas Snapshot
-
-```bash
-forge snapshot
-```
-
-### Test Coverage
-
-```bash
-forge coverage
-```
-
----
-
-### Fork Testing Flow
-
-```text
-                    Ethereum Sepolia
-                          │
-                          │ Fork
-                          ▼
-                 ┌──────────────────┐
-                 │  Local Foundry   │
-                 │      Fork        │
-                 └────────┬─────────┘
-                          │
-             ┌────────────┴────────────┐
-             │                         │
-             ▼                         ▼
-       Chainlink Feed              TokenShop
-       Real Contract               Contract
-             │                         │
-             └────────────┬────────────┘
-                          ▼
-                     Fork Tests
-```
-
-### Run Fork Tests
-
-Configure the Sepolia RPC endpoint:
-
-```text
-SEPOLIA_RPC_URL=<your_sepolia_rpc_url>
-```
-
-Then run:
-
-```bash
-forge test --fork-url $SEPOLIA_RPC_URL -vvv
-```
-
-> Fork testing requires access to a Sepolia RPC endpoint.
-
----
+| Technology | Purpose |
+|---|---|
+| Solidity | Smart contract development |
+| Foundry | Compilation, testing and deployment |
+| OpenZeppelin | ERC-20, AccessControl and Ownable |
+| Chainlink | ETH/USD price oracle |
+| React | Frontend development |
+| Vite | Frontend tooling |
+| Tailwind CSS | UI styling |
+| ethers.js v6 | Blockchain interaction |
+| MetaMask | Wallet connectivity |
+| GitHub Actions | Continuous integration |
+| Vercel | Frontend hosting |
 
 ## Project Structure
 
 ```text
-TokenShop/
+FomoShop/
+│
 ├── .github/
 │   └── workflows/
-│       └── test.yml
-|
+│
 ├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   ├── lib/
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── package.json
+│   └── vite.config.js
 │
 ├── lib/
 │   ├── chainlink-evm/
@@ -347,156 +246,250 @@ TokenShop/
 │   └── TokenShop.sol
 │
 ├── test/
+│   ├── fork/
+│   ├── fuzz/
 │   ├── helper/
 │   ├── mocks/
 │   └── unit/
-│       └── TokenShopUnitTest.t.sol
 │
+├── Makefile
 ├── foundry.toml
 ├── foundry.lock
-├── Makefile
 └── README.md
 ```
 
----
-
-## Tech Stack
-
-| Technology         | Purpose                              |
-| ------------------ | ------------------------------------ |
-| **Solidity**       | Smart-contract development           |
-| **Foundry**        | Development, testing and deployment  |
-| **OpenZeppelin**   | ERC-20 and access-control primitives |
-| **Chainlink**      | ETH/USD price oracle                 |
-| **Forge**          | Solidity testing                     |
-| **Anvil**          | Local EVM development                |
-| **Cast**           | EVM interaction and contract tooling |
-| **GitHub Actions** | Continuous integration               |
-
----
-
-## Installation
+## Installation and Setup
 
 ### Prerequisites
 
-* Git
-* Foundry
+- Git
+- Foundry
+- Node.js and npm
+- MetaMask browser extension
 
-Clone the repository:
+### 1. Clone Repository
 
 ```bash
-git clone https://github.com/abhiblock-96/TokenShop.git
-cd TokenShop
+git clone https://github.com/abhiblock-96/FomoShop.git
+
+cd FomoShop
 ```
 
-Install dependencies:
+### 2. Install Smart Contract Dependencies
 
 ```bash
 forge install
 ```
 
-Build the project:
+### 3. Compile Contracts
 
 ```bash
 forge build
 ```
 
----
+### 4. Run Smart Contract Tests
 
-## Environment Configuration
+Run all tests:
 
-For Sepolia deployment and fork testing, configure the required environment variables.
-
-Example:
-
-```text
-SEPOLIA_RPC_URL=<your_sepolia_rpc_url>
-ETHERSCAN_API_KEY=<your_etherscan_api_key>
+```bash
+forge test
 ```
 
-Never commit:
+Run with detailed output:
 
-* Private keys.
-* API credentials.
-* `.env` files.
-* Other sensitive deployment secrets.
+```bash
+forge test -vvv
+```
 
----
+## Testing
+
+FomoShop uses Foundry for smart contract testing.
+
+The test suite is organized into:
+
+| Test Type | Purpose |
+|---|---|
+| Unit Tests | Verify individual contract functionality. |
+| Fuzz Tests | Test contract behavior with randomized inputs. |
+| Fork Tests | Test against deployed network contracts using a fork. |
+
+For coverage:
+
+```bash
+forge coverage
+```
+
+For gas snapshots:
+
+```bash
+forge snapshot
+```
+
+### Fork Testing
+
+Configure your Sepolia RPC endpoint:
+
+```env
+SEPOLIA_RPC_URL=your_sepolia_rpc_url
+```
+
+Run:
+
+```bash
+forge test --fork-url $SEPOLIA_RPC_URL -vvv
+```
 
 ## Deployment
 
-The repository provides deployment and network configuration scripts under `script/`.
+The project includes Foundry deployment scripts.
 
-The Makefile provides a Sepolia deployment workflow with contract verification.
+The `DeployTokenShop.s.sol` script deploys:
+
+1. MyToken
+2. TokenShop
+
+The `HelperConfig.s.sol` script selects the appropriate Chainlink price feed based on the active network.
+
+### Environment Configuration
+
+Create a `.env` file in the repository root:
+
+```env
+SEPOLIA_RPC_URL=your_sepolia_rpc_url
+ETHERSCAN_API_KEY=your_etherscan_api_key
+```
+
+The Makefile uses the Foundry account alias `testaccount` for deployment.
+
+Import or configure that account securely using Foundry's account management.
+
+### Deploy to Sepolia
 
 ```bash
 make deploy
 ```
 
-The deployment workflow uses:
+**Important post-deployment step:**
 
-* Sepolia RPC.
-* Foundry scripting.
-* Transaction broadcasting.
-* Etherscan verification.
+The deployment script does not automatically grant `MINTER_ROLE` to TokenShop.
 
----
+After deployment, the token administrator must grant the role to the deployed TokenShop address. Otherwise, purchases will revert when TokenShop attempts to mint FBCK.
 
-## Key Engineering Concepts
+Never expose private keys, seed phrases, or sensitive credentials in frontend environment variables or GitHub commits.
 
-This project demonstrates practical Solidity and smart-contract engineering concepts:
+## Frontend
 
-* ERC-20 token implementation.
-* OpenZeppelin `AccessControl`.
-* OpenZeppelin `Ownable`.
-* Role-based mint authorization.
-* Custom Solidity errors.
-* ETH handling through `receive()`.
-* Chainlink price-feed integration.
-* Oracle decimal normalization.
-* On-chain ETH/USD conversion.
-* Contract-to-contract interaction.
-* Foundry unit testing.
-* Fork testing.
-* Deployment scripting.
-* Network-specific configuration.
-* GitHub Actions CI.
-* Etherscan verification.
+The frontend is built using React, Vite, Tailwind CSS, and ethers.js v6.
 
----
+### Frontend Features
+
+- Connect and disconnect MetaMask.
+- Display ETH balance.
+- Display FBCK token balance.
+- Display token and ETH pricing information.
+- Calculate expected FBCK tokens.
+- Purchase tokens using ETH.
+- Handle transaction confirmation and balance refresh.
+- Responsive marketplace interface.
+
+### Run Frontend Locally
+
+Navigate to the frontend directory:
+
+```bash
+cd frontend
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Create a `.env` file inside `frontend/`:
+
+```env
+VITE_SHOP_CONTRACT_ADDRESS=your_token_shop_address
+VITE_TOKEN_CONTRACT_ADDRESS=your_token_address
+```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+### Production Build
+
+```bash
+npm run build
+```
+
+Preview the production build:
+
+```bash
+npm run preview
+```
+
+### Frontend Architecture
+
+```text
+React Application
+       │
+       ▼
+Wallet Connection
+       │
+       ▼
+ethers.js Provider
+       │
+       ▼
+Ethereum Network
+       │
+       ├── TokenShop
+       │      ├── amountToBuy()
+       │      └── buyTokens()
+       │
+       └── MyToken
+              └── balanceOf()
+```
+
+The frontend uses the wallet provider for blockchain reads and the connected signer for user-authorized transactions.
+
+## Security Considerations
+
+Security is an important aspect of smart contract development.
+
+The project demonstrates:
+
+- Role-based minting permissions.
+- Owner-restricted ETH withdrawals.
+- Custom error handling.
+- Chainlink oracle integration.
+- Separation of token and marketplace responsibilities.
+- Rejection of direct ETH transfers.
+- Foundry unit and fuzz testing.
+
+### Security Limitations
+
+This project is intended for educational and portfolio purposes and has not undergone an independent security audit.
+
+**Do not treat this implementation as production-ready financial infrastructure.**
 
 ## Future Improvements
 
-* [ ] Add Chainlink stale-price validation.
-* [ ] Validate Chainlink round completeness.
-* [ ] Add oracle heartbeat/deviation checks.
-* [ ] Add purchase limits.
-* [ ] Add token issuance limits.
-* [ ] Add pause/unpause emergency functionality.
-* [ ] Add events for purchases and withdrawals.
-* [ ] Expand fuzz testing.
-* [ ] Add invariant testing.
-* [ ] Add deployment addresses and verified contract links.
-* [ ] Add support for additional networks.
-* [ ] Build a frontend interface.
-* [ ] Perform an independent smart-contract security audit.
-
----
-
-## Disclaimer
-
-This project is intended for **educational and portfolio purposes**.
-
-It has **not been independently audited** and should not be considered production-ready financial infrastructure without additional testing, security review, and appropriate risk controls.
-
----
+- [ ] Add robust Chainlink oracle validation.
+- [ ] Add maximum purchase limits.
+- [ ] Add token supply restrictions.
+- [ ] Implement emergency pause functionality.
+- [ ] Improve token purchase and withdrawal events.
+- [ ] Add invariant testing.
+- [ ] Improve frontend network detection.
+- [ ] Add transaction history.
+- [ ] Improve transaction error handling.
+- [ ] Add deployment addresses and verified explorer links.
+- [ ] Expand supported networks.
+- [ ] Complete an independent security audit.
 
 ## License
 
-This project is licensed under the **MIT License**.
-
----
-
-## Author
-
-### Abhishek Maurya
+This project is licensed under the MIT License.
